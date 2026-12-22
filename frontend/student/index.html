@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QnA — Student</title>
+    <script>
+      // Apply a saved theme before first paint so there is no flash of the wrong one.
+      // With nothing saved, the CSS follows prefers-color-scheme.
+      (function () {
+        try {
+          var t = localStorage.getItem('qna-theme');
+          if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

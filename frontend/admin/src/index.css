@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens.
+ *
+ * Components use semantic Tailwind classes (bg-surface, text-fg, border-line,
+ * bg-accent, text-danger-text, ...) that read these CSS variables. Nothing
+ * outside this file and tailwind.config.ts names a raw colour.
+ *
+ * Light is the default. With no saved choice the OS preference decides
+ * (prefers-color-scheme); once the user picks a theme with the toggle,
+ * <html data-theme="light|dark"> overrides it and the choice is kept in
+ * localStorage. Text/background pairs meet WCAG 2.1 AA (4.5:1 text, 3:1 for
+ * control borders and focus indicators).
+ */
+:root {
+  color-scheme: light;
+  --color-canvas: 245 247 251; /* #f5f7fb */
+  --color-surface: 255 255 255; /* #ffffff */
+  --color-surface-muted: 241 245 249; /* #f1f5f9 */
+  --color-surface-hover: 232 237 244; /* #e8edf4 */
+  --color-line: 219 226 236; /* #dbe2ec */
+  --color-line-input: 122 135 153; /* #7a8799 */
+  --color-fg: 15 23 42; /* #0f172a */
+  --color-fg-muted: 51 65 85; /* #334155 */
+  --color-fg-subtle: 88 101 121; /* #586579 */
+  --color-accent: 79 70 229; /* #4f46e5 */
+  --color-accent-hover: 67 56 202; /* #4338ca */
+  --color-accent-fg: 255 255 255; /* #ffffff */
+  --color-accent-text: 67 56 202; /* #4338ca */
+  --color-accent-soft: 228 230 253; /* #e4e6fd */
+  --color-accent-soft-fg: 55 48 163; /* #3730a3 */
+  --color-success: 5 150 105; /* #059669 */
+  --color-success-soft: 213 245 230; /* #d5f5e6 */
+  --color-success-soft-fg: 6 95 70; /* #065f46 */
+  --color-success-text: 4 120 87; /* #047857 */
+  --color-warning-soft: 253 240 199; /* #fdf0c7 */
+  --color-warning-soft-fg: 133 77 14; /* #854d0e */
+  --color-warning-text: 146 64 14; /* #92400e */
+  --color-danger: 220 38 38; /* #dc2626 */
+  --color-danger-hover: 185 28 28; /* #b91c1c */
+  --color-danger-fg: 255 255 255; /* #ffffff */
+  --color-danger-text: 185 28 28; /* #b91c1c */
+  --color-ring: 79 70 229; /* #4f46e5 */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-canvas: 15 23 42; /* #0f172a */
+    --color-surface: 24 34 53; /* #182235 */
+    --color-surface-muted: 17 26 44; /* #111a2c */
+    --color-surface-hover: 38 51 74; /* #26334a */
+    --color-line: 47 60 84; /* #2f3c54 */
+    --color-line-input: 102 117 141; /* #66758d */
+    --color-fg: 241 245 249; /* #f1f5f9 */
+    --color-fg-muted: 203 213 225; /* #cbd5e1 */
+    --color-fg-subtle: 154 168 189; /* #9aa8bd */
+    --color-accent: 95 88 240; /* #5f58f0 */
+    --color-accent-hover: 79 70 229; /* #4f46e5 */
+    --color-accent-fg: 255 255 255; /* #ffffff */
+    --color-accent-text: 165 180 252; /* #a5b4fc */
+    --color-accent-soft: 38 47 99; /* #262f63 */
+    --color-accent-soft-fg: 199 210 254; /* #c7d2fe */
+    --color-success: 16 185 129; /* #10b981 */
+    --color-success-soft: 16 57 47; /* #10392f */
+    --color-success-soft-fg: 110 231 183; /* #6ee7b7 */
+    --color-success-text: 52 211 153; /* #34d399 */
+    --color-warning-soft: 66 53 15; /* #42350f */
+    --color-warning-soft-fg: 252 211 77; /* #fcd34d */
+    --color-warning-text: 251 191 36; /* #fbbf24 */
+    --color-danger: 220 38 38; /* #dc2626 */
+    --color-danger-hover: 185 28 28; /* #b91c1c */
+    --color-danger-fg: 255 255 255; /* #ffffff */
+    --color-danger-text: 252 165 165; /* #fca5a5 */
+    --color-ring: 129 140 248; /* #818cf8 */
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: 15 23 42; /* #0f172a */
+  --color-surface: 24 34 53; /* #182235 */
+  --color-surface-muted: 17 26 44; /* #111a2c */
+  --color-surface-hover: 38 51 74; /* #26334a */
+  --color-line: 47 60 84; /* #2f3c54 */
+  --color-line-input: 102 117 141; /* #66758d */
+  --color-fg: 241 245 249; /* #f1f5f9 */
+  --color-fg-muted: 203 213 225; /* #cbd5e1 */
+  --color-fg-subtle: 154 168 189; /* #9aa8bd */
+  --color-accent: 95 88 240; /* #5f58f0 */
+  --color-accent-hover: 79 70 229; /* #4f46e5 */
+  --color-accent-fg: 255 255 255; /* #ffffff */
+  --color-accent-text: 165 180 252; /* #a5b4fc */
+  --color-accent-soft: 38 47 99; /* #262f63 */
+  --color-accent-soft-fg: 199 210 254; /* #c7d2fe */
+  --color-success: 16 185 129; /* #10b981 */
+  --color-success-soft: 16 57 47; /* #10392f */
+  --color-success-soft-fg: 110 231 183; /* #6ee7b7 */
+  --color-success-text: 52 211 153; /* #34d399 */
+  --color-warning-soft: 66 53 15; /* #42350f */
+  --color-warning-soft-fg: 252 211 77; /* #fcd34d */
+  --color-warning-text: 251 191 36; /* #fbbf24 */
+  --color-danger: 220 38 38; /* #dc2626 */
+  --color-danger-hover: 185 28 28; /* #b91c1c */
+  --color-danger-fg: 255 255 255; /* #ffffff */
+  --color-danger-text: 252 165 165; /* #fca5a5 */
+  --color-ring: 129 140 248; /* #818cf8 */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background-color: rgb(var(--color-canvas));
+    color: rgb(var(--color-fg));
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* A visible keyboard focus indicator on every interactive element. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-ring));
+    outline-offset: 2px;
+  }
+}

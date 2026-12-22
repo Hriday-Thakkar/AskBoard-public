@@ -1,0 +1,134 @@
+# Production stack for the GCP VM (docs: deployment_instructions.md, Part 7).
+#
+# CI builds the nginx and backend images and pushes them to the GitLab registry;
+# the deploy job copies this file to the VM as /srv/app/docker-compose.yml and
+# runs it with CI_REGISTRY_IMAGE and IMAGE_TAG in the environment. Secrets
+# (database passwords, JWT keys, GRADER_PASSWORD_HASH) come from the .env file
+# that lives only on the VM; nothing secret is stored in this file.
+#
+# Only nginx publishes a port. MySQL, Redis, Ollama, Infinity and ChromaDB are
+# reachable only over the Compose network.
+
+services:
+  nginx:
+    image: ${CI_REGISTRY_IMAGE}/nginx:${IMAGE_TAG}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - qna_network
+
+  backend:
+    image: ${CI_REGISTRY_IMAGE}/backend:${IMAGE_TAG}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # development mode would let anyone sign in as any NetID without a password
+      - APP_ENV=production
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Migrate first, otherwise a fresh database never gets its schema.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    volumes:
+      # RAG source snapshots (docs/design-rag.md section 4.3)
+      - rag_data:/data/rag
+    networks:
+      - qna_network
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: qna
+      MYSQL_USER: app_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "app_user", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+
+  redis:
+    image: redis:7.0-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 512mb --maxmemory-policy allkeys-lru
+
+  # --- RAG services (docs/design-rag.md section 3) ---
+  # Each keeps its state in a named volume and publishes no port. Pull the
+  # generation models once with scripts/pull_models.sh; Infinity downloads the
+  # embedding models in INFINITY_MODELS (set in the VM's .env) on first start.
+
+  ollama:
+    image: ollama/ollama:0.40.10
+    restart: unless-stopped
+    environment:
+      - OLLAMA_MAX_LOADED_MODELS=1
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  infinity:
+    image: michaelf34/infinity:0.0.78-cpu
+    restart: unless-stopped
+    environment:
+      - INFINITY_MODEL_ID=${INFINITY_MODELS:-sentence-transformers/all-MiniLM-L6-v2;Alibaba-NLP/gte-Qwen2-1.5B-instruct}
+      - INFINITY_PORT=7997
+      # Plain PyTorch inference: the default ONNX/OpenVINO path swaps in a
+      # quantized MiniLM (different vectors from the reference model) and does
+      # not support the decoder-based gte-Qwen2.
+      - INFINITY_ENGINE=torch
+    command: ["v2"]
+    volumes:
+      - infinity_cache:/app/.cache
+    networks:
+      - qna_network
+
+  chroma:
+    image: chromadb/chroma:1.5.9
+    restart: unless-stopped
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+    volumes:
+      - chroma_data:/data
+    networks:
+      - qna_network
+
+volumes:
+  mysql_data:
+  redis_data:
+  rag_data:
+  ollama_data:
+  infinity_cache:
+  chroma_data:
+
+networks:
+  qna_network:
+    driver: bridge

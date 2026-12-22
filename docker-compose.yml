@@ -1,0 +1,135 @@
+services:
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.dev.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/student/dist:/usr/share/nginx/html/student:ro
+      - ./frontend/staff/dist:/usr/share/nginx/html/staff:ro
+      - ./frontend/admin/dist:/usr/share/nginx/html/admin:ro
+    depends_on:
+      - backend
+    networks:
+      - qna_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # On a fresh database the backend's startup waits (retrying in-process)
+    # until `alembic upgrade head` has created the schema; the restart policy
+    # additionally covers hard crashes.
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=development
+    volumes:
+      - ./backend:/app
+      - rag_data:/data/rag
+    # No depends_on for the RAG services: the board must keep working when they
+    # are down (auto-answer then fails quietly and compare returns 503).
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - qna_network
+    command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+  # --- RAG services (docs/design-rag.md section 3) ---
+  # None publishes a port; the backend reaches them over qna_network. Use
+  # `docker compose exec <service> ...` to inspect them.
+
+  ollama:
+    image: ollama/ollama:0.40.10
+    restart: unless-stopped
+    environment:
+      # Only one generation model in memory at a time (see the memory plan).
+      - OLLAMA_MAX_LOADED_MODELS=1
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  infinity:
+    # The CPU image is published for amd64 only; Apple Silicon runs it emulated.
+    image: michaelf34/infinity:0.0.78-cpu
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      # Semicolon-separated Hugging Face model ids. Each is downloaded on first
+      # start into the cache volume. Set INFINITY_MODELS in .env.
+      - INFINITY_MODEL_ID=${INFINITY_MODELS:-sentence-transformers/all-MiniLM-L6-v2}
+      - INFINITY_PORT=7997
+      # Plain PyTorch inference: the default ONNX/OpenVINO path swaps in a
+      # quantized MiniLM (different vectors from the reference model) and does
+      # not support the decoder-based gte-Qwen2.
+      - INFINITY_ENGINE=torch
+    command: ["v2"]
+    volumes:
+      - infinity_cache:/app/.cache
+    networks:
+      - qna_network
+
+  chroma:
+    image: chromadb/chroma:1.5.9
+    restart: unless-stopped
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+    volumes:
+      - chroma_data:/data
+    networks:
+      - qna_network
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: qna
+      MYSQL_USER: app_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "app_user", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 45s
+
+  redis:
+    image: redis:7.0-alpine
+    networks:
+      - qna_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 512mb --maxmemory-policy allkeys-lru
+
+volumes:
+  mysql_data:
+  rag_data:
+  ollama_data:
+  infinity_cache:
+  chroma_data:
+
+networks:
+  qna_network:
+    driver: bridge
